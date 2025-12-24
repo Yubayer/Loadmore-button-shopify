@@ -1,0 +1,121 @@
+
+
+{% comment %}
+  its a liquid snippet
+  variable: pagination, collection
+{% endcomment %}
+
+<style>
+  .load-more-wrapper {
+    text-align: center;
+    margin: 60px auto;
+    max-width: 600px;
+  }
+
+  #load-more-btn {
+    border: 1px solid #000;
+    background: transparent;
+    padding: 14px 40px;
+    font-size: 14px;
+    letter-spacing: 1px;
+    cursor: pointer;
+  }
+
+  #load-more-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  #viewing-text {
+    margin: 20px 0;
+    font-size: 16px;
+  }
+
+  .progress-bar {
+    height: 6px;
+    background: #eee;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  #progress-fill {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: #000;
+    transition: width 0.3s ease;
+  }
+</style>
+
+{% assign total_products = collection.products_count %}
+{% assign viewed = paginate.current_offset | plus: paginate.page_size %}
+
+<div
+  class="load-more-wrapper"
+  data-total="{{ total_products }}"
+  data-viewed="{{ viewed }}"
+>
+  {% if paginate.next %}
+    <button
+      id="load-more-btn"
+      data-next-url="{{ paginate.next.url }}"
+    >
+      LOAD MORE
+    </button>
+  {% endif %}
+
+  <p id="viewing-text">Viewing 1 – {{ viewed }} out of {{ total_products }} products</p>
+
+  <div class="progress-bar">
+    <span
+      id="progress-fill"
+      style="width: {{ viewed | times: 100 | divided_by: total_products }}%"
+    >
+    </span>
+  </div>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('load-more-btn');
+    if (!btn) return;
+
+    const wrapper = document.querySelector('.load-more-wrapper');
+    const progress = document.getElementById('progress-fill');
+    const text = document.getElementById('viewing-text');
+
+    let viewed = Number(wrapper.dataset.viewed);
+    const total = Number(wrapper.dataset.total);
+
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+
+      const res = await fetch(btn.dataset.nextUrl);
+      const html = await res.text();
+
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+
+      const newProducts = doc.querySelectorAll('#CollectionLoop .product-item');
+
+      const container = document.getElementById('CollectionLoop');
+      newProducts.forEach((p) => container.appendChild(p));
+
+      viewed += newProducts.length;
+
+      // update text
+      text.textContent = `Viewing 1 – ${viewed} out of ${total} products`;
+
+      // update progress
+      progress.style.width = `${(viewed / total) * 100}%`;
+
+      // next page
+      const nextBtn = doc.querySelector('#load-more-btn');
+      if (nextBtn) {
+        btn.dataset.nextUrl = nextBtn.dataset.nextUrl;
+        btn.disabled = false;
+      } else {
+        btn.remove();
+      }
+    });
+  });
+</script>
